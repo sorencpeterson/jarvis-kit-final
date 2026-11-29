@@ -8,7 +8,30 @@ search() / get_message() against the Gmail REST API using only the stdlib.
 import http.client
 import json, os, time, base64, urllib.parse, urllib.request, urllib.error
 
-GMAIL_DIR = os.path.expanduser("~/.gmail-mcp")
+# Per-install credential directory. This was hardcoded to ~/.gmail-mcp, the
+# location the gmail MCP server uses for the MACHINE OWNER's own mailbox. A second
+# install on the same machine (one person running a job search for another) would
+# then read the owner's inbox, and authorizing the second person would OVERWRITE the
+# owner's token and break their Gmail. GMAIL_DIR points an install at its own
+# credentials; unset, behaviour is unchanged.
+def _gmail_dir() -> str:
+    """GMAIL_DIR if set; else this install's own store/gmail if it exists; else the
+    machine owner's ~/.gmail-mcp. The middle case is the one that matters: an agent
+    run by hand without GMAIL_DIR must never silently fall back to reading SOMEONE
+    ELSE's inbox. The folder's existence is the opt-in, so an install that created it
+    is isolated even before it has a token, and fails cleanly rather than reading
+    the owner's mail."""
+    env = os.environ.get("GMAIL_DIR")
+    if env:
+        return os.path.expanduser(env)
+    local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "store", "gmail")
+    if os.path.isdir(local):
+        return local
+    return os.path.expanduser("~/.gmail-mcp")
+
+
+GMAIL_DIR = _gmail_dir()
 CRED = os.path.join(GMAIL_DIR, "credentials.json")
 KEYS = os.path.join(GMAIL_DIR, "gcp-oauth.keys.json")
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
