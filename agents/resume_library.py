@@ -339,7 +339,7 @@ def validate_all() -> list[str]:
     allowed = resume_tailor.allowed_numbers(facts)
     bad = []
     for v in load():
-        why = resume_tailor.validate(v["tagline"], v["summary"], allowed)
+        why = resume_tailor.validate(v["tagline"], v["summary"], allowed, facts=facts)
         if why:
             bad.append(f"{v['key']}: {why}")
     return bad

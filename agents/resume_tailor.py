@@ -100,8 +100,10 @@ def _renderer_available() -> str:
 _TAG_RE = re.compile(r'(<div class="tag">)(.*?)(</div>)', re.S)
 _SUM_RE = re.compile(r'(<p class="sum">)(.*?)(</p>)', re.S)
 
-# martech/platforms NOT on his resume that LLMs love to slip in. A tailored
-# resume claiming Marketo experience is a fabrication; kill it at the gate.
+# martech/platforms LLMs love to slip in. A tailored resume claiming Marketo when the
+# resume never mentions it is a fabrication; kill it at the gate. Banned means NOT ON
+# THE OWNER'S RESUME: validate() exempts any tool the resume facts list, because this
+# list was written against one person's resume and is wrong for the next owner.
 _BANNED_TOOLS = (
     "salesforce", "marketo", "klaviyo", "braze", "pardot", "mailchimp",
     "shopify", "amplitude", "mixpanel", "segment", "iterable", "eloqua",
@@ -175,8 +177,10 @@ def numbers_ok(text: str, allowed: set[str]) -> bool:
     return all(n in allowed for n in re.findall(r"\d+(?:\.\d+)?", text))
 
 
-def validate(tagline: str, summary: str, allowed: set[str]) -> str | None:
-    """Return a rejection reason, or None when the rewrite is safe to ship."""
+def validate(tagline: str, summary: str, allowed: set[str], facts: str = "") -> str | None:
+    """Return a rejection reason, or None when the rewrite is safe to ship.
+
+    facts is the resume's visible text. Without it the banned-tool list is absolute."""
     if not tagline or not summary:
         return "empty block"
     if not (10 <= len(tagline) <= 90):
@@ -195,8 +199,13 @@ def validate(tagline: str, summary: str, allowed: set[str]) -> str | None:
     if "—" in both or "–" in both:
         return "em/en dash"
     low = both.lower()
+    on_resume = facts.lower()
     for t in _BANNED_TOOLS:
-        if re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", low):
+        pat = r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])"
+        # A tool the resume itself lists is a fact, not a fabrication. An inherited install
+        # shipped this list absolute and flagged 11 of 28 honest variants for Salesforce,
+        # Jira and Shopify, all of which its owner's resume names.
+        if re.search(pat, low) and not re.search(pat, on_resume):
             return f"banned tool: {t}"
     for ph in _BANNED_PHRASES:
         if ph in low:
@@ -257,7 +266,7 @@ def tailor_blocks(job: dict, template_text: str, cur_tag: str, cur_sum: str):
         return None, "no/invalid LLM json"
     tagline = humanize(str(d.get("tagline") or "").strip())
     summary = humanize(str(d.get("summary") or "").strip())
-    why = validate(tagline, summary, allowed_numbers(template_text))
+    why = validate(tagline, summary, allowed_numbers(template_text), facts=template_text)
     if why:
         return None, why
     return (tagline, summary), None
