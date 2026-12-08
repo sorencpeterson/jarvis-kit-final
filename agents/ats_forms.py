@@ -231,6 +231,11 @@ _WALL_MARKERS = (
     "recaptcha", "i'm not a robot", "im not a robot", "hcaptcha", "cloudflare",
     "verify you are human", "create an account", "sign in to apply",
     "create your account", "verification code", "one-time code",
+    # Forms that ask outright whether the application is automated, or ask the
+    # applicant to prove they are human (AuditBoard, 2026-12-08). The only honest
+    # answer from this tool is yes, so the person applies by hand.
+    "automated script", "confirm you are a human", "human applicant",
+    "are you a robot", "are you a bot",
 )
 
 
@@ -245,7 +250,8 @@ def wall_reason(page_text: str) -> str:
     low = (page_text or "").lower()
     for m in _WALL_MARKERS:
         if m in low:
-            if "captcha" in m or "robot" in m or "human" in m or "cloudflare" in m:
+            if ("captcha" in m or "robot" in m or "human" in m or "cloudflare" in m
+                    or "automated" in m or "bot" in m):
                 return "captcha"
             if "code" in m:
                 return "verify"
